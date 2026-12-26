@@ -124,6 +124,21 @@ pub struct WanApp {
 impl WanApp {
     pub fn new(cc: &eframe::CreationContext<'_>) -> Self {
         install_chinese_fonts(&cc.egui_ctx);
+        let rgb = egui::Color32::from_rgb;
+        let mut v = egui::Visuals::dark();
+        v.panel_fill = rgb(10, 16, 32);
+        v.widgets.inactive.weak_bg_fill = rgb(34, 52, 83);
+        v.widgets.inactive.fg_stroke.color = rgb(192, 210, 238);
+        v.widgets.hovered.weak_bg_fill = rgb(42, 75, 110);
+        v.selection.bg_fill = rgb(28, 94, 113);
+        v.hyperlink_color = rgb(217, 235, 255);
+        cc.egui_ctx.set_theme(egui::Theme::Dark);
+        cc.egui_ctx.set_visuals(v);
+        cc.egui_ctx.style_mut(|s| {
+            s.spacing.button_padding = egui::vec2(12., 6.);
+            s.spacing.item_spacing = egui::vec2(9., 6.);
+            s.spacing.window_margin = egui::Margin::symmetric(18, 10);
+        });
 
         let (tx, rx) = channel();
         let mut app = Self {
@@ -351,7 +366,14 @@ impl WanApp {
 
         self.loading = true;
         let is_reg = self.is_register_mode;
-        self.set_status(if is_reg { "正在注册…" } else { "正在登录…" }, false);
+        self.set_status(
+            if is_reg {
+                "正在注册…"
+            } else {
+                "正在登录…"
+            },
+            false,
+        );
         let client = self.client.clone();
         let tx = self.tx.clone();
         let ctx = ctx.clone();
@@ -481,7 +503,10 @@ impl WanApp {
                     match res {
                         Ok(list) => {
                             self.tree = list;
-                            self.set_status(format!("已加载 {} 个体系分类", self.tree.len()), false);
+                            self.set_status(
+                                format!("已加载 {} 个体系分类", self.tree.len()),
+                                false,
+                            );
                         }
                         Err(e) => self.handle_error(e),
                     }
@@ -502,7 +527,11 @@ impl WanApp {
                             }
                             self.tree_over = p.over;
                             self.set_status(
-                                format!("{}（{} 篇）", self.selected_tree_name, self.tree_articles.len()),
+                                format!(
+                                    "{}（{} 篇）",
+                                    self.selected_tree_name,
+                                    self.tree_articles.len()
+                                ),
                                 false,
                             );
                         }
@@ -669,7 +698,11 @@ impl WanApp {
                             self.favorites.retain(|a| a.target_id() != target_id);
                         }
                         self.set_status(
-                            if new_collected { "已收藏" } else { "已取消收藏" },
+                            if new_collected {
+                                "已收藏"
+                            } else {
+                                "已取消收藏"
+                            },
                             false,
                         );
                     }
@@ -689,38 +722,45 @@ impl WanApp {
     ) {
         let mut to_toggle: Option<Article> = None;
         for a in articles {
-            egui::Frame::group(ui.style()).show(ui, |ui| {
-                ui.set_width(ui.available_width());
-                ui.horizontal(|ui| {
-                    if let Some(b) = badge {
-                        ui.colored_label(egui::Color32::from_rgb(220, 70, 60), format!("[{b}]"));
-                    }
-                    let title_resp = ui.link(egui::RichText::new(&a.title).strong().size(15.0));
-                    if title_resp.clicked() && is_safe_url(&a.link) {
-                        let _ = open::that(&a.link);
-                    }
-                });
-                ui.horizontal(|ui| {
-                    ui.label(
-                        egui::RichText::new(format!(
-                            "作者：{}   分类：{}   {}",
-                            a.author, a.category, a.date
-                        ))
-                        .small()
-                        .weak(),
-                    );
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        let btn_text = if in_favorites || a.collected {
-                            "取消收藏"
-                        } else {
-                            "收藏"
-                        };
-                        if ui.small_button(btn_text).clicked() {
-                            to_toggle = Some(a.clone());
+            egui::Frame::new()
+                .fill(egui::Color32::from_rgb(20, 31, 54))
+                .corner_radius(12)
+                .inner_margin(14)
+                .show(ui, |ui| {
+                    ui.set_width(ui.available_width());
+                    ui.horizontal(|ui| {
+                        if let Some(b) = badge {
+                            ui.colored_label(
+                                egui::Color32::from_rgb(255, 174, 106),
+                                format!("[{b}]"),
+                            );
+                        }
+                        let title_resp = ui.link(egui::RichText::new(&a.title).strong().size(17.0));
+                        if title_resp.clicked() && is_safe_url(&a.link) {
+                            let _ = open::that(&a.link);
                         }
                     });
+                    ui.horizontal(|ui| {
+                        ui.label(
+                            egui::RichText::new(format!(
+                                "作者：{}   分类：{}   {}",
+                                a.author, a.category, a.date
+                            ))
+                            .small()
+                            .color(egui::Color32::from_rgb(160, 179, 207)),
+                        );
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            let btn_text = if in_favorites || a.collected {
+                                "取消收藏"
+                            } else {
+                                "收藏"
+                            };
+                            if ui.small_button(btn_text).clicked() {
+                                to_toggle = Some(a.clone());
+                            }
+                        });
+                    });
                 });
-            });
             ui.add_space(4.0);
         }
         if let Some(a) = to_toggle {
@@ -730,7 +770,7 @@ impl WanApp {
 
     fn show_home(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
         ui.horizontal(|ui| {
-            ui.heading("首页");
+            ui.heading("今日阅读");
             if ui.button("刷新").clicked() {
                 self.load_home(true, ctx);
             }
@@ -744,17 +784,92 @@ impl WanApp {
         let loading = self.loading;
 
         egui::ScrollArea::vertical().show(ui, |ui| {
-            if !banners.is_empty() {
-                ui.label(egui::RichText::new("精选 Banner").strong());
-                ui.horizontal_wrapped(|ui| {
-                    for b in &banners {
-                        if ui.button(&b.title).clicked() && is_safe_url(&b.url) {
-                            let _ = open::that(&b.url);
-                        }
-                    }
-                });
-                ui.add_space(8.0);
+            use egui::{vec2, Color32, RichText, Stroke};
+            let mint = Color32::from_rgb(85, 236, 210);
+            let id = ui.id().with("featured");
+            let now = ctx.input(|i| i.time);
+            let (mut index, mut since) = ctx
+                .data_mut(|d| d.get_temp::<(usize, f64)>(id))
+                .unwrap_or((0, now));
+            let count = banners.len().max(1);
+            index %= count;
+            let (rect, _) =
+                ui.allocate_exact_size(vec2(ui.available_width(), 156.), egui::Sense::hover());
+            let p = ui.painter_at(rect);
+            p.rect_filled(rect, 16, Color32::from_rgb(30, 42, 88));
+            let center = rect.right_center() - vec2(127., 0.);
+            for i in 0..24 {
+                let t = i as f32;
+                let c = Color32::from_rgb(98, 95 + i * 6, 238);
+                p.circle_stroke(
+                    center + vec2(t * 4. - 46., (t * 0.21).sin() * 21.),
+                    61. + t * 1.8,
+                    Stroke::new(1.3_f32, c),
+                );
             }
+            p.circle_filled(center, 24., mint);
+            let origin = rect.min + vec2(24., 18.);
+            p.text(
+                origin,
+                egui::Align2::LEFT_TOP,
+                "精选推荐    /    SPOTLIGHT",
+                egui::FontId::proportional(14.),
+                mint,
+            );
+            let width = rect.width() - 330.;
+            let mut featured = ui.new_child(egui::UiBuilder::new().max_rect(
+                egui::Rect::from_min_size(origin + vec2(0., 32.), vec2(width, 90.)),
+            ));
+            {
+                let ui = &mut featured;
+                if let Some(b) = banners.get(index) {
+                    let link = ui
+                        .add(
+                            egui::Label::new(
+                                RichText::new(&b.title).size(23.).color(Color32::WHITE),
+                            )
+                            .truncate()
+                            .sense(egui::Sense::click()),
+                        )
+                        .on_hover_cursor(egui::CursorIcon::PointingHand)
+                        .on_hover_text(&b.title);
+                    if link.clicked() && is_safe_url(&b.url) {
+                        let _ = open::that(&b.url);
+                    }
+                    ui.add_space(7.);
+                    ui.horizontal(|ui| {
+                        if ui.button("上一条").clicked() {
+                            index = (index + count - 1) % count;
+                            since = now;
+                        }
+                        ui.colored_label(mint, format!("{:02}  /  {:02}", index + 1, count));
+                        if ui.button("下一条").clicked() {
+                            index = (index + 1) % count;
+                            since = now;
+                        }
+                    });
+                } else {
+                    ui.label(RichText::new("玩安卓开发者社区").size(24.));
+                    ui.label("探索 Android 技术文章与开源项目");
+                }
+            }
+
+            if count > 1 {
+                if ui.rect_contains_pointer(rect) {
+                    since = now;
+                }
+                if now - since >= 6. {
+                    index = (index + 1) % count;
+                    since = now;
+                    ctx.request_repaint();
+                }
+                ctx.request_repaint_after(std::time::Duration::from_secs_f64(
+                    (6. + since - now).max(0.),
+                ));
+            }
+            ctx.data_mut(|d| d.insert_temp(id, (index, since)));
+            ui.add_space(6.);
+            ui.label(RichText::new("文章动态").size(18.).strong());
 
             if !top.is_empty() {
                 self.render_article_list(ui, &top, Some("置顶"), false, ctx);
@@ -763,7 +878,10 @@ impl WanApp {
 
             if !home.is_empty() && !over {
                 ui.add_space(6.0);
-                if ui.add_enabled(!loading, egui::Button::new("加载更多")).clicked() {
+                if ui
+                    .add_enabled(!loading, egui::Button::new("加载更多"))
+                    .clicked()
+                {
                     self.load_home(false, ctx);
                 }
             }
@@ -804,7 +922,11 @@ impl WanApp {
                 .id_salt("tree_right")
                 .show(&mut cols[1], |ui| {
                     if let Some(cid) = self.selected_tree_id {
-                        ui.label(egui::RichText::new(&self.selected_tree_name).strong().size(16.0));
+                        ui.label(
+                            egui::RichText::new(&self.selected_tree_name)
+                                .strong()
+                                .size(16.0),
+                        );
                         ui.add_space(4.0);
                         let articles = self.tree_articles.clone();
                         self.render_article_list(ui, &articles, None, false, ctx);
@@ -964,7 +1086,11 @@ impl WanApp {
 
         if let Some(profile) = self.profile.clone() {
             ui.horizontal(|ui| {
-                ui.label(egui::RichText::new(format!("用户：{}", profile.name)).strong().size(16.0));
+                ui.label(
+                    egui::RichText::new(format!("用户：{}", profile.name))
+                        .strong()
+                        .size(16.0),
+                );
                 ui.label(format!("积分：{}", profile.coins));
                 ui.label(format!("排名：{}", profile.rank));
                 if ui.button("退出登录").clicked() {
@@ -1044,7 +1170,10 @@ impl WanApp {
             } else {
                 "登录"
             };
-            if ui.add_enabled(!self.loading, egui::Button::new(label)).clicked() {
+            if ui
+                .add_enabled(!self.loading, egui::Button::new(label))
+                .clicked()
+            {
                 self.submit_auth(ctx);
             }
         }
@@ -1057,7 +1186,12 @@ impl eframe::App for WanApp {
 
         egui::TopBottomPanel::top("top_nav").show(ctx, |ui| {
             ui.horizontal(|ui| {
-                ui.label(egui::RichText::new("玩安卓 (Rust GUI)").strong());
+                ui.label(
+                    egui::RichText::new("WAN   /   玩安卓")
+                        .size(20.)
+                        .color(egui::Color32::from_rgb(85, 236, 210))
+                        .strong(),
+                );
                 ui.separator();
                 for (tab, label) in [
                     (Tab::Home, "首页"),
