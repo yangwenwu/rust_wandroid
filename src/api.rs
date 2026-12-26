@@ -21,7 +21,9 @@ impl WanClient {
     pub fn new() -> Self {
         let tls = native_tls::TlsConnector::new().expect("failed to create TLS connector");
         let agent = ureq::AgentBuilder::new()
-            .timeout_connect(Duration::from_secs(15))
+            .try_proxy_from_env(true)
+            .timeout(Duration::from_secs(14))
+            .timeout_connect(Duration::from_secs(9))
             .timeout_read(Duration::from_secs(15))
             .tls_connector(Arc::new(tls))
             .build();
@@ -272,7 +274,28 @@ fn get_text(v: &Value, key: &str) -> String {
 }
 
 fn plain(s: &str) -> String {
-    html_escape::decode_html_entities(s).into_owned()
+    let mut clean = String::new();
+    let mut rest = s;
+    // Remove the API's search highlighting without dropping Rust/Java generics.
+    while let Some(start) = rest.find("<em") {
+        clean.push_str(&rest[..start]);
+        rest = &rest[start..];
+        if !rest.starts_with("<em ") && !rest.starts_with("<em>") {
+            clean.push('<');
+            rest = &rest[1..];
+            continue;
+        }
+        let Some(end) = rest.find('>') else {
+            break;
+        };
+        rest = &rest[end + 1..];
+    }
+    clean.push_str(rest);
+    let clean = clean
+        .replace("</em>", "")
+        .replace("<br>", "\n")
+        .replace("<br/>", "\n");
+    html_escape::decode_html_entities(&clean).into_owned()
 }
 
 fn parse_article(v: &Value) -> Article {
@@ -296,6 +319,7 @@ fn parse_article(v: &Value) -> Article {
     Article {
         id: v.get("id").and_then(Value::as_i64).unwrap_or(0),
         origin_id: v.get("originId").and_then(Value::as_i64).unwrap_or(-1),
+        description: plain(&get_text(v, "desc")),
         title: plain(&get_text(v, "title")),
         link: get_text(v, "link"),
         author: final_author,
@@ -327,8 +351,38 @@ fn parse_categories(v: Option<&Value>) -> Vec<Category> {
 
 fn parse_page(json: &Value) -> Page {
     let data = json.get("data").unwrap_or(&Value::Null);
+    let data = data.get("shareArticles").unwrap_or(data);
     Page {
         articles: parse_articles(data.get("datas")),
         over: data.get("over").and_then(Value::as_bool).unwrap_or(true),
+    }
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn keyword_highlight_is_not_source_code() {
+        assert_eq!(
+            plain("<em class='highlight'>Rust</em> Vec<T> &amp; Kotlin"),
+            "Rust Vec<T> & Kotlin"
+        );
+    }
+    #[test]
+    fn page_formats_and_privacy() {
+        let row = serde_json::json!({"id":22,"title":"test","originId":11,"collect":true});
+        let data = serde_json::json!({"datas":[row],"over":false});
+        for body in [
+            serde_json::json!({"data":data}),
+            serde_json::json!({"data":{"shareArticles":data}}),
+        ] {
+            let page = parse_page(&body);
+            assert!(!page.over);
+            assert_eq!(page.articles[0].target_id(), 11);
+            assert!(page.articles[0].collected);
+            assert!(serde_json::to_value(&page.articles[0])
+                .unwrap()
+                .get("collected")
+                .is_none());
+        }
     }
 }

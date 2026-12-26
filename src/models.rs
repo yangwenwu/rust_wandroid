@@ -2,8 +2,9 @@ use std::fmt;
 
 /// A normalized article row reused across home, top, category, project,
 /// search, favorites, shares, and navigation screens.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct Article {
+    pub description: String,
     pub id: i64,
     pub origin_id: i64,
     pub title: String,
@@ -11,6 +12,7 @@ pub struct Article {
     pub author: String,
     pub date: String,
     pub category: String,
+    #[serde(skip)]
     pub collected: bool,
 }
 
@@ -34,7 +36,7 @@ pub struct Category {
 }
 
 /// Home banner item.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct Banner {
     pub title: String,
     pub url: String,
