@@ -10,7 +10,7 @@ const TABS: [(Tab, &str, &str); 6] = [
 ];
 
 impl WanApp {
-    fn change_tab(&mut self, tab: Tab, ctx: &Context) {
+    pub(super) fn change_tab(&mut self, tab: Tab, ctx: &Context) {
         if self.loading || self.changing.is_some() {
             return;
         }
@@ -504,7 +504,7 @@ impl WanApp {
                 }
             });
         });
-        if self.tab == Tab::Search && !self.hot_keys.is_empty() {
+        if self.tab == Tab::Search && !self.search_term.is_empty() && !self.hot_keys.is_empty() {
             ui.horizontal_wrapped(|ui| {
                 for word in self.hot_keys.iter().take(10).cloned().collect::<Vec<_>>() {
                     if ui
@@ -540,6 +540,69 @@ impl WanApp {
 
     fn in_favorites(&self) -> bool {
         self.tab == Tab::Mine && self.mine_sub_tab == MineSubTab::Favorites
+    }
+
+    fn discover_keywords(&mut self, ui: &mut Ui, ctx: &Context) {
+        let mut selected = None;
+        ScrollArea::vertical().id_salt("discover").show(ui, |ui| {
+            let gap = 12.;
+            let w = (ui.available_width() - gap) / 2.;
+            for (row, pair) in self.hot_keys.chunks(2).enumerate() {
+                ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing.x = gap;
+                    for (col, word) in pair.iter().enumerate() {
+                        let n = row * 2 + col;
+                        let accent = [
+                            FIRE,
+                            AQUA,
+                            Color32::from_rgb(186, 158, 255),
+                            Color32::from_rgb(255, 192, 101),
+                        ][n % 4];
+                        let (r, response) = ui.allocate_exact_size(vec2(w, 82.), Sense::click());
+                        let response = response
+                            .on_hover_cursor(CursorIcon::PointingHand)
+                            .on_hover_text(word);
+                        let t = ctx.animate_bool(response.id, response.hovered());
+                        let p = ui.painter();
+                        p.rect_filled(r, 14, CARD);
+                        p.rect_stroke(
+                            r,
+                            14,
+                            Stroke::new(1.0_f32, EDGE.lerp_to_gamma(accent, t)),
+                            StrokeKind::Inside,
+                        );
+                        let art = Rect::from_center_size(
+                            r.right_center() - vec2(51., 0.),
+                            vec2(80., 60.),
+                        );
+                        self.art.tile(ui, art, n % 8, false, 1. + t * 0.08, 1.);
+                        let pos = r.min + vec2(18., 13.);
+                        p.text(
+                            pos,
+                            Align2::LEFT_TOP,
+                            format!("TOP   {:02}", n + 1),
+                            FontId::proportional(12.),
+                            accent,
+                        );
+                        let mut job = eframe::egui::text::LayoutJob::simple_singleline(
+                            word.clone(),
+                            FontId::proportional(20.),
+                            INK,
+                        );
+                        job.wrap = eframe::egui::text::TextWrapping::truncate_at_width(w - 120.);
+                        p.galley(pos + vec2(0., 24.), p.layout_job(job), INK);
+                        if response.clicked() && !self.loading {
+                            selected = Some(word.clone());
+                        }
+                    }
+                });
+                ui.add_space(5.);
+            }
+        });
+        if let Some(word) = selected {
+            self.search_query = word;
+            self.search(ctx);
+        }
     }
 
     fn feed(&mut self, ui: &mut Ui, ctx: &Context) {
@@ -916,7 +979,15 @@ impl WanApp {
                     return;
                 }
                 self.filters(ui, ctx);
-                self.feed(ui, ctx);
+                if self.tab == Tab::Search
+                    && self.search_term.is_empty()
+                    && !self.hot_keys.is_empty()
+                    && !self.is_error
+                {
+                    self.discover_keywords(ui, ctx);
+                } else {
+                    self.feed(ui, ctx);
+                }
             });
         self.preview_panel(ctx);
         if let Some(url) = self.failed_url.clone() {

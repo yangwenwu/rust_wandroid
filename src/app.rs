@@ -248,7 +248,11 @@ impl WanApp {
             app.banners = data.banners;
             app.cached = true;
         }
-        app.load_home(true, &cc.egui_ctx);
+        if std::env::args_os().any(|arg| arg == "--search") {
+            app.change_tab(Tab::Search, &cc.egui_ctx);
+        } else {
+            app.load_home(true, &cc.egui_ctx);
+        }
         app
     }
 

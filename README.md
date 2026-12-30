@@ -16,6 +16,12 @@
 
 ![文章预览](docs/preview.png)
 
+## 热门搜索
+
+点击插画卡片即可搜索，结果页可通过上方词条切换关键词。使用 "rust_wandroid.exe --search" 可直接进入搜索页。
+
+![热门搜索卡片](docs/search.png)
+
 ## 本地数据
 
 Windows 版在 `%LOCALAPPDATA%\WanAndroidRust` 存放视图偏好与首页缓存。未登录时成功获取的公开首页用于下次启动和网络异常时显示。缓存不包含收藏标记、密码或客户端登录 Cookie。内嵌网页使用独立的 Browser 目录。
